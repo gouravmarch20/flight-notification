@@ -1,20 +1,33 @@
 const express = require('express');
-const amqplib  = require("amqplib");
+const amqplib = require("amqplib");
 const { EmailService } = require('./services')
 async function connectQueue() {
     try {
-        const connection = await amqplib.connect("amqp://localhost");
+        // const connection = await amqplib.connect("amqp://localhost:5672");
+
+        const connection = await amqplib.connect({
+            protocol: 'amqp',
+            hostname: 'localhost',
+            port: 5672,
+            username: 'guest',
+            password: 'guest',
+            frameMax: 65536 // 64 KB frame max size
+
+        });
         const channel = await connection.createChannel();
         await channel.assertQueue("noti-queue");
         channel.consume("noti-queue", async (data) => {
+            console.log("dho")
             console.log(`${Buffer.from(data.content)}`);
             const object = JSON.parse(`${Buffer.from(data.content)}`);
             // const object = JSON.parse(Buffer.from(data).toString());
             await EmailService.sendEmail("airlinenoti@gmail.com", object.recepientEmail, object.subject, object.text);
             channel.ack(data);
         })
-    } catch(error) {
-        
+        console.log("✅ Connected to RabbitMQ and consuming from 'noti-queue'");
+
+    } catch (error) {
+        console.log("debug_1", error)
     }
 }
 
@@ -25,7 +38,7 @@ const mailsender = require('./config/email-config')
 const app = express();
 
 app.use(express.json());
-app.use(express.urlencoded({extended: true}));
+app.use(express.urlencoded({ extended: true }));
 
 app.use('/api', apiRoutes);
 
